@@ -1,0 +1,133 @@
+// Myrmark – databasschema (PostgreSQL via Prisma)
+// Enum-fält lagras som strängar för att matcha de delade union-typerna i
+// `shared` (ChamberType, ResourceType, ExpeditionStatus, EventType).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  colony Colony?
+}
+
+model Colony {
+  id          String @id @default(cuid())
+  userId      String @unique
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  queenHealth Float  @default(100)
+  food        Float  @default(0)
+  water       Float  @default(0)
+  workers     Int    @default(0)
+  soldiers    Int    @default(0)
+  larvae      Int    @default(0)
+
+  // Bråkdels-ackumulatorer för långsam produktion (se simuleringen).
+  larvaAccumulator      Float @default(0)
+  maturationAccumulator Float @default(0)
+
+  // Prioriteringslista som används vid offline-simulering.
+  offlinePriorities Json @default("[]")
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  lastSimulatedAt DateTime @default(now())
+
+  chambers        Chamber[]
+  tunnels         Tunnel[]
+  expeditions     Expedition[]
+  events          EventLog[]
+  controlledNodes SurfaceNode[] @relation("ColonyControl")
+}
+
+model Chamber {
+  id            String   @id @default(cuid())
+  colonyId      String
+  colony        Colony   @relation(fields: [colonyId], references: [id], onDelete: Cascade)
+  type          String
+  x             Int
+  y             Int
+  width         Int
+  height        Int
+  level         Int      @default(1)
+  buildProgress Float    @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([colonyId])
+}
+
+model Tunnel {
+  id        String   @id @default(cuid())
+  colonyId  String
+  colony    Colony   @relation(fields: [colonyId], references: [id], onDelete: Cascade)
+  fromX     Int
+  fromY     Int
+  toX       Int
+  toY       Int
+  createdAt DateTime @default(now())
+
+  @@index([colonyId])
+}
+
+model SurfaceNode {
+  id                   String  @id @default(cuid())
+  name                 String
+  x                    Int
+  y                    Int
+  resourceType         String
+  resourceAmount       Float
+  maxResourceAmount    Float
+  riskLevel            Int
+  controlledByColonyId String?
+  controlledBy         Colony? @relation("ColonyControl", fields: [controlledByColonyId], references: [id], onDelete: SetNull)
+
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  expeditions Expedition[]
+
+  @@index([controlledByColonyId])
+}
+
+model Expedition {
+  id                  String      @id @default(cuid())
+  colonyId            String
+  colony              Colony      @relation(fields: [colonyId], references: [id], onDelete: Cascade)
+  targetSurfaceNodeId String
+  target              SurfaceNode @relation(fields: [targetSurfaceNodeId], references: [id], onDelete: Cascade)
+  workersSent         Int
+  soldiersSent        Int
+  status              String
+  startedAt           DateTime    @default(now())
+  endsAt              DateTime
+  result              Json?
+
+  @@index([colonyId])
+  @@index([status])
+}
+
+model EventLog {
+  id        String    @id @default(cuid())
+  colonyId  String
+  colony    Colony    @relation(fields: [colonyId], references: [id], onDelete: Cascade)
+  type      String
+  message   String
+  metadata  Json?
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  @@index([colonyId])
+  @@index([colonyId, readAt])
+}

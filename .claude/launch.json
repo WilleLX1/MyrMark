@@ -1,0 +1,18 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "client",
+      "runtimeExecutable": "corepack",
+      "runtimeArgs": ["pnpm", "--filter", "client", "dev"],
+      "port": 5173,
+      "autoPort": false
+    },
+    {
+      "name": "server",
+      "runtimeExecutable": "corepack",
+      "runtimeArgs": ["pnpm", "--filter", "server", "dev"],
+      "port": 2567
+    }
+  ]
+}
